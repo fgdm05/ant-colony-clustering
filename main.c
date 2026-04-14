@@ -57,10 +57,22 @@ void mostraMapa() {
     }
 }
 
+void verificacaoArgumentos() {
+    if(qtd_itens > lim_superior)
+        fprintf(stderr, "Quantidade de itens %d eh excessiva para a matriz (%dx%d)", qtd_itens, x, y);
+    if(qtd_formigas > lim_superior) 
+        fprintf(stderr, "Quantidade de formigas %d eh excessiva para a matriz (%dx%d)", qtd_formigas, x, y);
+    exit(1);
+}  
 
 int main(int argc, char** argv) {
     if(argc < N_ARG + 1) {
-
+        printf("Como executar o arquivo:\n");
+        printf("> main.exe 64 64 600 15 1 100000\n");
+        printf("para gerar uma matriz (64x64)\n");
+        printf("com 600 itens e 15 formigas\n");
+        printf("com raio de visao 1\n");
+        printf("por 100.000 iteracoes\n");
     } else {
         x = atoi(argv[1]);
         y = atoi(argv[2]);
@@ -69,7 +81,7 @@ int main(int argc, char** argv) {
 
         lim_inferior = 0;
         lim_superior = x * y;
-
+        verificacaoArgumentos();
         criaItens();
 
         srand(time(NULL));
