@@ -5,6 +5,13 @@
 #define N_ARG 6
 #define ll long long
 
+typedef struct formiga {
+    int i;
+    int j;
+    int estaCarregando;
+} Formiga;
+
+
 int x;
 int y;
 int qtd_formigas;
@@ -16,6 +23,8 @@ int lim_inferior;
 int lim_superior;
 
 int** itens;
+Formiga* formigas;
+Formiga*** ocupacao;
 
 void criaItens() {
     itens = (int**) malloc(sizeof(int*)*x);
@@ -36,6 +45,7 @@ void preencherItens() {
         itens[a][b] = 1;
     }
 }
+
 #define BLANK "#"
 #define LIVE_ANT "\x1b[38;5;15m█\x1b[0m"
 #define DEAD_ANT "\x1b[38;5;250m█\x1b[0m"
@@ -58,12 +68,63 @@ void mostraMapa() {
 }
 
 void verificacaoArgumentos() {
-    if(qtd_itens > lim_superior)
+    if(qtd_itens > lim_superior) {
         fprintf(stderr, "Quantidade de itens %d eh excessiva para a matriz (%dx%d)", qtd_itens, x, y);
-    if(qtd_formigas > lim_superior) 
+        exit(1);
+    }
+    if(qtd_formigas > lim_superior) {
         fprintf(stderr, "Quantidade de formigas %d eh excessiva para a matriz (%dx%d)", qtd_formigas, x, y);
-    exit(1);
+        exit(2);
+    }
 }  
+
+void criaFormigas() {
+    formigas = (Formiga*) malloc(sizeof(Formiga)*qtd_formigas);
+    int i, j;
+    for(i = 0; i < qtd_formigas; i++) {
+        Formiga* f = &formigas[i];
+        f->i = f->j = -1;
+        f->estaCarregando = 0;
+    }
+    ocupacao = (Formiga***) malloc(sizeof(Formiga**)*x);
+    for(i = 0; i < x; i++) {
+        ocupacao[i]= (Formiga**) malloc(sizeof(Formiga*)*y);
+        for(j = 0; j < y; j++) {
+            ocupacao[i][j] = (Formiga*) NULL;
+        }
+    }
+
+}
+
+void preencherFormigas() {
+    int i;
+    for(i = 0; i < qtd_formigas; i++) {
+        int r, a, b;
+        do {
+            r = rand() % lim_superior;
+            a = r / y;
+            b = r % y;
+        } while(ocupacao[a][b] != NULL);
+        Formiga* f = &formigas[i];
+        f->i = a;
+        f->j = b;
+        ocupacao[a][b] = f;
+    }
+}
+
+void mapaFormigas() {
+    int i, j;
+    for(i = 0; i < x; i++) {
+        for(j = 0; j < y; j++) {
+            if(ocupacao[i][j] != NULL)
+                printf("F");
+            else
+                printf("#");
+        }
+        printf("\n");
+    }
+}
+
 
 int main(int argc, char** argv) {
     if(argc < N_ARG + 1) {
@@ -81,11 +142,20 @@ int main(int argc, char** argv) {
 
         lim_inferior = 0;
         lim_superior = x * y;
-        verificacaoArgumentos();
-        criaItens();
 
+        printf("Verificando argumentos\n");
+        verificacaoArgumentos();
+        printf("Criando itens\n");
+        criaItens();
+        criaFormigas();
+        
+        printf("q\n");
         srand(time(NULL));
         preencherItens();
         mostraMapa();
+        printf("q2\n");
+        preencherFormigas();
+        
+        mapaFormigas();
     }
 }
