@@ -168,16 +168,17 @@ void andar(Formiga* f, ll epoca_atual) {
     double k1 = .1;
     double k2 = .3;
 
+    //double p_pick = 1.0 - density;
+    //double p_drop = density;
     
-    
-    double p_pick = 1.0 - density;
-    double p_drop = density;
-    
-    //double p_pick = pow(k1 / (k1 + density), 2);
-    //double p_drop = pow(density / (k2 + density), 2);
+    double p_pick = k1 / (k1 + density);
+    double p_drop = density / (k2 + density);
+
+    p_pick *= p_pick;
+    p_drop *= p_drop;
 
     double r1 = rand() / ((double)RAND_MAX + 1);
-    double r2 =rand() / ( (double)RAND_MAX + 1);
+    double r2 = rand() / ((double)RAND_MAX + 1);
 
 	//printf("HALF: %d\n", half);
 	int fezAcao = 0;
@@ -308,10 +309,15 @@ int main(int argc, char** argv) {
         //mapaFormigas();
 
         ll c;
+        time_t inicio, fim;
+        time(&inicio);
         for(c = 0LL; c < epocas || aindaCarregando(); c++) {
             andar_formigas(c);
         }
+        time(&fim);
+        double diff = difftime(fim, inicio);
         printf("Estado final\n");
+        printf("Tempo de execução: %d (em segundos)", diff);
         mostraMapa();
         liberarMemoria();
         //mapaFormigas();
