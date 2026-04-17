@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <math.h>
 #include "shuffle.h"
 
 #define N_ARG 6
@@ -96,7 +97,6 @@ void criaFormigas() {
             ocupacao[i][j] = (Formiga*) NULL;
         }
     }
-
 }
 
 void preencherFormigas() {
@@ -164,18 +164,31 @@ void andar(Formiga* f, ll epoca_atual) {
 	int old_i = f->i, old_j = f->j;
 	double celulas = (2*raio+1)*(2*raio+1);
 	double density = count(f) / celulas;
-	double p_pick = 1.0 - density;
-	double p_drop = density;
+
+    double k1 = .1;
+    double k2 = .3;
+
+    
+    
+    double p_pick = 1.0 - density;
+    double p_drop = density;
+    
+    //double p_pick = pow(k1 / (k1 + density), 2);
+    //double p_drop = pow(density / (k2 + density), 2);
+
+    double r1 = rand() / ((double)RAND_MAX + 1);
+    double r2 =rand() / ( (double)RAND_MAX + 1);
+
 	//printf("HALF: %d\n", half);
 	int fezAcao = 0;
 	
-	if(p_drop > p_pick && !itens[f->i][f->j] && f->estaCarregando == 1) {
+	if(p_drop > r1 && !itens[f->i][f->j] && f->estaCarregando == 1) {
 		f->estaCarregando = 0; // SOLTAR
 		itens[f->i][f->j] = 1; // COLOCA NO MAPA
 		fezAcao = 1;
 	} 
 	
-	if(p_drop <= p_pick && itens[f->i][f->j] && f->estaCarregando == 0 && epoca_atual > epocas) {
+	if(r2 < p_pick && itens[f->i][f->j] && f->estaCarregando == 0 && epoca_atual < epocas) {
 		f->estaCarregando = 1; // CARREGANDO
 		itens[f->i][f->j] = 0; // TIRA DO MAPA
 		fezAcao = 1;
@@ -244,20 +257,12 @@ void andar_formigas(ll epoca_atual) {
 
 void liberarMemoria() {
     int i;
-
-    // itens
-    for(i = 0; i < x; i++) {
+    for(i = 0; i < x; i++) 
         free(itens[i]);
-    }
     free(itens);
-
-    // ocupacao
-    for(i = 0; i < x; i++) {
+    for(i = 0; i < x; i++) 
         free(ocupacao[i]);
-    }
     free(ocupacao);
-
-    // formigas
     free(formigas);
 }
 
