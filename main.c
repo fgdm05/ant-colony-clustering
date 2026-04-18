@@ -56,6 +56,44 @@ void preencherItens() {
 #define ITEM "\x1b[38;5;226m█\x1b[0m"
 #define DEAD_ANT_ITEM "\x1b[38;5;208m█\x1b[0m"
 #define LIVE_ANT_ITEM "\x1b[38;5;120m█\x1b[0m"
+/*
+int gerar_cor(int classe) {
+    return 16 + ((classe * 37) % 240);
+}
+
+
+int rgb_to_ansi(int r, int g, int b) {
+    return 16 + 36 * r + 6 * g + b;
+}
+
+int cor_da_classe(int classe) {
+    int r = (classe * 3) % 6;
+    int g = (classe * 5) % 6;
+    int b = (classe * 7) % 6;
+    return rgb_to_ansi(r, g, b);
+}
+*/
+
+int cor_da_classe(int classe) {
+    return 16 + ((classe * 53) % 200) + 20;
+}
+
+int foreground_contraste(int bg) {
+    // cores ANSI 16–231 = cubo 6x6x6
+    if (bg < 16) return 15; // fallback branco
+
+    int idx = bg - 16;
+    int r = idx / 36;
+    int g = (idx % 36) / 6;
+    int b = idx % 6;
+
+    // luminância simples
+    int luminancia = 3*r + 6*g + b;
+
+    return (luminancia > 12) ? 16 : 15; 
+    // fundo claro → texto preto (16)
+    // fundo escuro → texto branco (15)
+}
 
 void mostraMapa() {
     int i, j;
@@ -63,8 +101,15 @@ void mostraMapa() {
         for(j = 0; j < y; j++) {
             if(itens[i][j] == 0) {
 				printf("%s", BLANK);
-			} else if(itens[i][j] == 1) {
-				printf("%s", ITEM);
+			} else if(itens[i][j] != 0) {
+
+                int bg = cor_da_classe(itens[i][j]);
+                int fg = foreground_contraste(bg);
+
+                printf("\x1b[48;5;%d;38;5;%dm%c\x1b[0m", bg, fg,
+                       (char)('A' + itens[i][j] - 1));
+
+				//printf("\x1b[38;5;%dm%c\x1b[0m", cor_da_classe(itens[i][j]), (char)((int)'A' + itens[i][j] - 1));
 			}
         }
         printf("\n");
@@ -274,52 +319,130 @@ int aindaCarregando() {
     return 0;
 }
 
+void lerArquivo(const char* nome) {
+    FILE* f = fopen(nome, "r");
+    if (!f) {
+        perror("Erro ao abrir arquivo");
+        exit(1);
+    }
+
+    double dx, dy;
+    int classe;
+
+    double min_x = 1e9, max_x = -1e9;
+    double min_y = 1e9, max_y = -1e9;
+
+    char linha[256];
+
+    // 🔹 PRIMEIRA PASSADA (descobrir limites)
+    while (fgets(linha, sizeof(linha), f)) {
+        if (linha[0] == '#') continue;
+   
+        
+        for (int i = 0; linha[i]; i++) {
+            if (linha[i] == ',') {
+                linha[i] = '.';
+            }
+        }
+
+        int co = sscanf(linha, "%lf\t%lf\t%i\n", &dx, &dy, &classe);
+        printf("co: %d - %lf %lf %i\n", co, dx, dy, classe);
+        if(co == 3) {
+            if (dx < min_x) min_x = dx;
+            if (dx > max_x) max_x = dx;
+            if (dy < min_y) min_y = dy;
+            if (dy > max_y) max_y = dy;
+        }
+ 
+    }
+    printf("min: (%f, %f) max: (%f, %f)\n", min_x, min_y, max_x, max_y);
+    rewind(f);
+
+    // 🔹 SEGUNDA PASSADA (inserir no grid)
+    while (fgets(linha, sizeof(linha), f)) {
+        if (linha[0] == '#') continue;
+        for (int i = 0; linha[i]; i++) {
+            if (linha[i] == ',') {
+                linha[i] = '.';
+            }
+        }
+        if (sscanf(linha, "%lf\t%lf\t%d\n", &dx, &dy, &classe) == 3) {
+
+            int i = (int)round((dx - min_x) / (max_x - min_x) * (x - 1));
+            int j = (int)round((dy - min_y) / (max_y - min_y) * (y - 1));
+
+            // segurança
+            if (i < 0) i = 0;
+            if (i >= x) i = x-1;
+            if (j < 0) j = 0;
+            if (j >= y) j = y-1;
+
+            itens[i][j] = classe;
+        }
+    }
+
+    fclose(f);
+}
+
 int main(int argc, char** argv) {
-    if(argc < N_ARG + 1) {
+    int etapa = atoi(argv[1]);
+    if((etapa == 1 && argc < N_ARG + 1) || (etapa == 2 && argc < 2 + 1)) {
         printf("Como executar o arquivo:\n");
-        printf("> main.exe 64 64 600 15 1 100000\n");
+        printf("> main.exe 1 64 64 600 15 1 100000\n");
         printf("para gerar uma matriz (64x64)\n");
         printf("com 600 itens e 15 formigas\n");
         printf("com raio de visao 1\n");
         printf("por 100.000 iteracoes\n");
+
+        printf("\n > main.exe 2 'caminho.txt' 64 64\n");
     } else {
-        x = atoi(argv[1]);
-        y = atoi(argv[2]);
-        qtd_itens = atoi(argv[3]);
-        qtd_formigas = atoi(argv[4]);
-        raio = atoi(argv[5]);
-        epocas = strtoll(argv[6], NULL, 10);
+        if(etapa == 1) {
+            x = atoi(argv[2]);
+            y = atoi(argv[3]);
+            qtd_itens = atoi(argv[4]);
+            qtd_formigas = atoi(argv[5]);
+            raio = atoi(argv[6]);
+            epocas = strtoll(argv[7], NULL, 10);
 
-        lim_inferior = 0;
-        lim_superior = x * y;
+            lim_inferior = 0;
+            lim_superior = x * y;
 
-        printf("Verificando argumentos\n");
-        verificacaoArgumentos();
-        printf("Criando itens\n");
-        criaItens();
-        criaFormigas();
-        
-        
-        srand(time(NULL));
-        preencherItens();
-        preencherFormigas();
-        
-        printf("Estado inicial\n");
-        mostraMapa();
-        //mapaFormigas();
+            printf("Verificando argumentos\n");
+            verificacaoArgumentos();
+            printf("Criando itens\n");
+            criaItens();
+            criaFormigas();
+            
+            
+            srand(time(NULL));
+            preencherItens();
+            preencherFormigas();
+            
+            printf("Estado inicial\n");
+            mostraMapa();
+            //mapaFormigas();
 
-        ll c;
-        time_t inicio, fim;
-        time(&inicio);
-        for(c = 0LL; c < epocas || aindaCarregando(); c++) {
-            andar_formigas(c);
+            ll c;
+            time_t inicio, fim;
+            time(&inicio);
+            for(c = 0LL; c < epocas || aindaCarregando(); c++) {
+                andar_formigas(c);
+            }
+            time(&fim);
+            double diff = difftime(fim, inicio);
+            printf("Estado final\n");
+            printf("Tempo de execução: %d (em segundos)", diff);
+            mostraMapa();
+            liberarMemoria();
+            //mapaFormigas();
+        } else if (etapa == 2) {
+            char* caminho = argv[2];
+            x = atoi(argv[3]);
+            y = atoi(argv[4]);
+            criaItens();
+            srand(time(NULL));
+            lerArquivo(caminho);
+            mostraMapa();
         }
-        time(&fim);
-        double diff = difftime(fim, inicio);
-        printf("Estado final\n");
-        printf("Tempo de execução: %d (em segundos)", diff);
-        mostraMapa();
-        liberarMemoria();
-        //mapaFormigas();
     }
 }
